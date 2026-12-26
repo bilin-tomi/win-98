@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RetroChat 98 — Desktop Edition</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0; padding: 0; height: 100vh;
+      background-color: #008080;
+      font-family: "Tahoma", "MS Sans Serif", Arial, sans-serif;
+      font-size: 13px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .win-outset {
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040; border-bottom: 2px solid #404040;
+      box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #dfdfdf;
+    }
+    .win-inset {
+      background: #ffffff;
+      border-top: 2px solid #808080; border-left: 2px solid #808080;
+      border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff;
+      box-shadow: inset 1px 1px 0 #404040;
+    }
+    .win-btn {
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff; border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040; border-bottom: 2px solid #404040;
+      padding: 4px 12px; font-family: inherit; font-size: 13px;
+      font-weight: bold; cursor: pointer; color: #000;
+    }
+    .win-btn:active {
+      border-top: 2px solid #404040; border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff;
+      padding: 5px 11px 3px 13px;
+    }
+    .win-input {
+      background: #ffffff;
+      border-top: 2px solid #808080; border-left: 2px solid #808080;
+      border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff;
+      padding: 5px 8px; font-family: inherit; font-size: 14px;
+      outline: none; user-select: text;
+    }
+    .desktop-area {
+      flex: 1; display: flex; align-items: center;
+      justify-content: center; padding: 18px; overflow: hidden;
+    }
+    .title-bar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #ffffff; padding: 4px 8px; font-weight: bold;
+      display: flex; justify-content: space-between; align-items: center; font-size: 14px;
+    }
+    .title-btn {
+      background: #c0c0c0; color: #000;
+      border-top: 1px solid #fff; border-left: 1px solid #fff;
+      border-right: 1px solid #404040; border-bottom: 1px solid #404040;
+      padding: 1px 6px; font-size: 12px; font-weight: bold; cursor: pointer;
+    }
+    #login-window { width: 440px; max-width: 95vw; padding: 3px; }
+    .login-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .group-box {
+      border: 1px solid #808080; box-shadow: 1px 1px 0 #ffffff;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    #chat-window {
+      display: none; width: 100%; max-width: 1050px;
+      height: 100%; max-height: 760px; padding: 3px; flex-direction: column;
+    }
+    .main-layout { flex: 1; display: flex; gap: 8px; padding: 8px; overflow: hidden; }
+    .sidebar { width: 280px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+    .panel-card { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .my-id-display {
+      font-size: 18px; font-weight: bold; letter-spacing: 1px;
+      color: #000080; background: #dfdfdf; padding: 4px 8px;
+      border: 1px inset #808080; text-align: center; user-select: text;
+    }
+    .chat-area { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+    #messages {
+      flex: 1; padding: 12px; overflow-y: auto;
+      font-family: "Courier New", Consolas, monospace;
+      font-size: 14px; line-height: 1.45; user-select: text;
+    }
+    .msg-line { margin-bottom: 8px; word-break: break-word; }
+    .msg-time { color: #666; }
+    .msg-nick-me { color: #000080; font-weight: bold; }
+    .msg-nick-peer { color: #800000; font-weight: bold; }
+    .msg-sys { color: #006600; font-style: italic; }
+    .msg-img {
+      display: block; margin-top: 4px;
+      max-width: 256px; max-height: 256px; border: 2px solid #808080;
+    }
+    .input-bar { display: flex; gap: 8px; align-items: center; }
+    #msg-input { flex: 1; }
+    .status-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 3px 8px; background: #c0c0c0; border-top: 1px solid #808080; font-size: 12px;
+    }
+    .status-dot {
+      display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; background: #cc0000; margin-right: 5px;
+    }
+    .status-dot.online { background: #00aa00; }
+    .taskbar {
+      height: 30px; background: #c0c0c0; border-top: 2px solid #ffffff;
+      display: flex; align-items: center; justify-content: space-between; padding: 2px 6px;
+    }
+    .start-btn {
+      display: flex; align-items: center; gap: 5px;
+      font-weight: bold; padding: 2px 8px; height: 24px;
+    }
+    .task-tab {
+      background: #dfdfdf;
+      border-top: 2px solid #404040; border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff; border-bottom: 2px solid #ffffff;
+      padding: 2px 12px; font-weight: bold; height: 24px; display: flex; align-items: center;
+    }
+    .tray-clock {
+      border-top: 1px solid #808080; border-left: 1px solid #808080;
+      border-right: 1px solid #ffffff; border-bottom: 1px solid #ffffff;
+      padding: 2px 10px; height: 24px; display: flex; align-items: center; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop-area">
+    <div id="login-window" class="win-outset">
+      <div class="title-bar">
+        <span>RetroChat 98 — Регистрация (ПК)</span>
+        <button class="title-btn" onclick="alert('RetroChat 98 Desktop v1.0')">?</button>
+      </div>
+      <div class="login-body">
+        <div class="group-box">
+          <div><b>Ваш новый код (8 цифр):</b></div>
+          <div class="row">
+            <input type="text" id="new-code" class="win-input" readonly style="flex:1; font-weight:bold; letter-spacing:1px;">
+            <button class="win-btn" onclick="genCode()">Обновить</button>
+          </div>
+          <div><b>Ник (до 6 букв):</b></div>
+          <input type="text" id="new-nick" class="win-input" maxlength="6" placeholder="Kruyo">
+          <button class="win-btn" onclick="registerAndEnter()">Создать и войти</button>
+        </div>
+
+        <div class="group-box">
+          <div><b>Войти по старому коду:</b></div>
+          <div class="row">
+            <input type="text" id="old-code" class="win-input" maxlength="8" placeholder="19426758" style="flex:1;">
+            <button class="win-btn" onclick="loginOld()">Вход</button>
+          </div>
+        </div>
+
+        <div style="text-align:center; color:#404040; font-size:12px;">
+          P2P Без сервера • Совместимо с Android и iOS
+        </div>
+      </div>
+    </div>
+
+    <div id="chat-window" class="win-outset">
+      <div class="title-bar">
+        <span id="window-title">RetroChat 98 — [Kruyo]</span>
+        <button class="title-btn" onclick="logout()">[Выход]</button>
+      </div>
+
+      <div class="main-layout">
+        <div class="sidebar">
+          <div class="win-outset panel-card">
+            <div><b>Мой код (ID):</b></div>
+            <div id="my-id-box" class="my-id-display">--------</div>
+            <button class="win-btn" onclick="copyMyCode()">Копировать код</button>
+          </div>
+
+          <div class="win-outset panel-card">
+            <div><b>Подключиться к другу:</b></div>
+            <input type="text" id="peer-id-input" class="win-input" maxlength="8" placeholder="Код друга (8 цифр)">
+            <button class="win-btn" onclick="connectToPeer()">Подключить</button>
+          </div>
+
+          <div class="win-outset panel-card" style="flex:1; justify-content:space-between;">
+            <div>
+              <b>Подсказки для ПК:</b>
+              <ul style="margin:6px 0 0 16px; padding:0; font-size:12px; color:#222;">
+                <li><b>Enter</b> — отправить сообщение</li>
+                <li>Работает с телефонами и ПК</li>
+                <li>Фото сжимаются до 256×256</li>
+              </ul>
+            </div>
+            <button class="win-btn" onclick="clearChat()">Очистить чат</button>
+          </div>
+        </div>
+
+        <div class="chat-area">
+          <div id="messages" class="win-inset"></div>
+
+          <div class="input-bar">
+            <input type="text" id="msg-input" class="win-input" placeholder="Введите сообщение и нажмите Enter..." onkeydown="if(event.key==='Enter') sendMsg()">
+            <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="sendPhoto(event)">
+            <button class="win-btn" onclick="document.getElementById('photo-input').click()">📷 Фото</button>
+            <button class="win-btn" onclick="sendMsg()">Отпр.</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div><span id="status-dot" class="status-dot"></span><span id="status-text">Ожидание подключения...</span></div>
+        <div>256x256 MAX • P2P Direct</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="taskbar">
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="win-btn start-btn" onclick="alert('RetroChat 98 Desktop — Сделано с душой!')">⊞ Пуск</button>
+      <div class="task-tab">💬 RetroChat 98</div>
+    </div>
+    <div id="clock" class="tray-clock">00:00</div>
+  </div>
+
+  <script>
+    let peer = null;
+    let conn = null;
+    let myCode = '';
+    let myNick = '';
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('clock').textContent = hh + ':' + mm;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function genCode() {
+      const code = String(Math.floor(10000000 + Math.random() * 90000000));
+      document.getElementById('new-code').value = code;
+    }
+    genCode();
+
+    window.onload = () => {
+      const savedCode = localStorage.getItem('rc98_code');
+      const savedNick = localStorage.getItem('rc98_nick');
+      if (savedCode && savedNick) startApp(savedCode, savedNick);
+    };
+
+    function registerAndEnter() {
+      const code = document.getElementById('new-code').value.trim();
+      const nick = document.getElementById('new-nick').value.trim() || 'User';
+      localStorage.setItem('rc98_code', code);
+      localStorage.setItem('rc98_nick', nick);
+      startApp(code, nick);
+    }
+
+    function loginOld() {
+      const code = document.getElementById('old-code').value.trim();
+      if (code.length !== 8) { alert('Введите 8-значный код!'); return; }
+      const nick = localStorage.getItem('rc98_nick') || prompt('Введите ваш ник (до 6 букв):', 'User') || 'User';
+      localStorage.setItem('rc98_code', code);
+      localStorage.setItem('rc98_nick', nick.slice(0, 6));
+      startApp(code, nick.slice(0, 6));
+    }
+
+    function logout() {
+      if (peer) peer.destroy();
+      localStorage.removeItem('rc98_code');
+      location.reload();
+    }
+
+      function startApp(code, nick) {
+      myCode = code;
+      myNick = nick;
+      document.getElementById('login-window').style.display = 'none';
+      document.getElementById('chat-window').style.display = 'flex';
+      document.getElementById('window-title').textContent = 'RetroChat 98 — [' + myNick + ']';
+      document.getElementById('my-id-box').textContent = myCode;
+
+      peer = new Peer('bilin-rc-' + myCode);
+
+      peer.on('open', () => {
+        setStatus(false, 'В сети (ожидание собеседника)');
+        addSysMsg('Система готова. Передайте свой код другу или введите его код слева.');
+      });
+
+      peer.on('connection', (incomingConn) => setupConnection(incomingConn));
+      peer.on('error', (err) => addSysMsg('Ошибка сети: ' + err.type));
+    }
+
+    function connectToPeer() {
+      const targetCode = document.getElementById('peer-id-input').value.trim();
+      if (targetCode.length !== 8) { alert('Введите 8-значный код друга!'); return; }
+      addSysMsg('Подключение к ' + targetCode + '...');
+      const outConn = peer.connect('bilin-rc-' + targetCode);
+      setupConnection(outConn);
+    }
+
+    function setupConnection(connection) {
+      conn = connection;
+      conn.on('open', () => {
+        setStatus(true, 'Подключено (P2P канал активен)');
+        addSysMsg('Соединение установлено!');
+      });
+
+      conn.on('data', (data) => {
+        if (data.t) addMessage(data.n || 'Друг', data.t, false);
+        if (data.i) addImageMessage(data.n || 'Друг', data.i, false);
+      });
+
+      conn.on('close', () => {
+        setStatus(false, 'Собеседник отключился');
+        addSysMsg('Собеседник вышел из чата.');
+      });
+    }
+
+    function sendMsg() {
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!conn || !conn.open) { alert('Сначала подключитесь к другу по коду!'); return; }
+      conn.send({ n: myNick, t: text, i: null });
+      addMessage(myNick, text, true);
+      input.value = '';
+    }
+
+    function sendPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!conn || !conn.open) { alert('Сначала подключитесь к другу по коду!'); return; }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const max = 256;
+          let w = img.width, h = img.height;
+          if (w > h) { if (w > max) { h *= max / w; w = max; } }
+          else { if (h > max) { w *= max / h; h = max; } }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.75);
+
+          conn.send({ n: myNick, t: '', i: compressed });
+          addImageMessage(myNick, compressed, true);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+  
+
+    function getTime() {
+      const d = new Date();
+      return '[' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ']';
+    }
+
+    function addMessage(nick, text, isMe) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg-line';
+      div.innerHTML = '<span class="msg-time">' + getTime() + '</span> <span class="' + (isMe ? 'msg-nick-me' : 'msg-nick-peer') + '">' + escapeHtml(nick) + ':</span> ' + escapeHtml(text);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addImageMessage(nick, imgSrc, isMe) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg-line';
+      div.innerHTML = '<span class="msg-time">' + getTime() + '</span> <span class="' + (isMe ? 'msg-nick-me' : 'msg-nick-peer') + '">' + escapeHtml(nick) + ':</span><br><img src="' + imgSrc + '" class="msg-img">';
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addSysMsg(text) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg-line msg-sys';
+      div.textContent = getTime() + ' * ' + text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setStatus(online, text) {
+      const dot = document.getElementById('status-dot');
+      dot.className = online ? 'status-dot online' : 'status-dot';
+      document.getElementById('status-text').textContent = text;
+    }
+
+    function copyMyCode() {
+      navigator.clipboard.writeText(myCode);
+      alert('Код ' + myCode + ' скопирован!');
+    }
+
+    function clearChat() {
+      document.getElementById('messages').innerHTML = '';
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, function(m) {
+        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m];
+      });
+    }
+  </script>
+</body>
+</html>
