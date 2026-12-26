@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetroChat 98</title>
+<style>
+*{box-sizing:border-box}body{background:#008080;font-family:Tahoma,Arial,sans-serif;font-size:13px;margin:10px}.win{background:#C0C0C0;border:2px outset #fff;box-shadow:2px 2px 0 #000;max-width:500px;margin:0 auto;padding:3px}.bar{background:#000080;color:#fff;font-weight:bold;padding:4px 8px;display:flex;justify-content:space-between}.box{background:#DFDFDF;border:2px inset #fff;padding:10px;margin:6px 2px}.inp{background:#fff;border:2px inset #fff;padding:4px;font-size:13px}.btn{background:#C0C0C0;border:2px outset #fff;font-weight:bold;padding:4px 10px;cursor:pointer}.btn:active{border:2px inset #fff}.blue{background:#000080;color:#fff}.log{background:#fff;border:2px inset #fff;height:280px;overflow-y:auto;padding:8px;margin-bottom:6px}.msg{margin-bottom:6px;word-wrap:break-word}.me{color:#000080;font-weight:bold}.fr{color:#800000;font-weight:bold}.sys{color:#008080;font-style:italic;font-size:12px}.img{display:block;margin-top:4px;border:2px solid #808080;max-width:256px;max-height:256px}.st{border-top:1px solid #808080;padding:3px 6px;font-size:11px;display:flex;justify-content:space-between}.hid{display:none}.cid{background:#000080;color:#FF0;font-family:monospace;font-size:16px;font-weight:bold;padding:3px 8px}
+</style>
+</head>
+<body>
+<div id="s-reg" class="win">
+  <div class="bar"><span>RetroChat 98 — Регистрация</span><span>[X]</span></div>
+  <div class="box">
+    <p><b>Ваш код (ID):</b> <span id="gcode" class="cid">--------</span> <button class="btn" onclick="gen()">Обновить</button></p>
+    <p><b>Ник (до 6 букв):</b> <input id="rnick" class="inp" maxlength="6" placeholder="Tomi" style="width:120px"></p>
+    <button class="btn blue" onclick="reg()">Создать и войти</button>
+    <hr>
+    <details>
+      <summary style="cursor:pointer;color:#000080"><b>Войти по старому коду</b></summary>
+      <div style="margin-top:6px">
+        <input id="lcode" class="inp" maxlength="8" placeholder="8 цифр" style="width:100px">
+        <input id="lnick" class="inp" maxlength="6" placeholder="Ник" style="width:90px">
+        <button class="btn" onclick="login()">Вход</button>
+      </div>
+    </details>
+  </div>
+  <div class="st"><span>P2P Без сервера</span><span>Win98/XP</span></div>
+</div>
+
+<div id="s-chat" class="win hid">
+  <div class="bar"><span>RetroChat 98 — [<span id="unick"></span>]</span><span onclick="out()" style="cursor:pointer">[Выход]</span></div>
+  <div class="box" style="padding:6px">
+    Мой код: <b id="ucode" style="color:#000080;font-family:monospace"></b> <button class="btn" style="padding:2px 6px;font-size:11px" onclick="cp()">Копия</button><br><br>
+    <input id="fcode" class="inp" maxlength="8" placeholder="Код друга (8 цифр)" style="width:140px">
+    <button class="btn blue" onclick="connFr()">Подключить</button>
+  </div>
+  <div id="log" class="log"></div>
+  <div style="display:flex;gap:4px">
+    <input id="minp" class="inp" placeholder="Сообщение..." style="flex:1" onkeypress="if(event.key==='Enter')snd()">
+    <button class="btn" onclick="document.getElementById('pinp').click()">📷 Фото</button>
+    <input type="file" id="pinp" accept="image/*" class="hid" onchange="pht(this)">
+    <button class="btn blue" onclick="snd()">Отпр.</button>
+  </div>
+  <div class="st"><span id="cst" style="color:#800000">● Офлайн</span><span>256x256 MAX</span></div>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+let mc="",mn="",pr=null,cn=null,hs=[];
+function gen(){document.getElementById("gcode").innerText=Math.floor(1e7+Math.random()*9e7)}
+window.onload=function(){
+  gen();
+  let p=localStorage.getItem("rc_p"),h=localStorage.getItem("rc_h");
+  if(h)try{hs=JSON.parse(h)}catch(e){}
+  if(p){let o=JSON.parse(p);mc=o.c;mn=o.n;go()}
+};
+function reg(){
+  let n=document.getElementById("rnick").value.trim(),c=document.getElementById("gcode").innerText;
+  if(!n||n.length>6)return alert("Ник от 1 до 6 букв!");
+  mc=c;mn=n;localStorage.setItem("rc_p",JSON.stringify({c:mc,n:mn}));go()
+}
+function login(){
+  let c=document.getElementById("lcode").value.trim(),n=document.getElementById("lnick").value.trim();
+  if(c.length!==8||isNaN(c)||!n||n.length>6)return alert("Проверьте 8 цифр кода и ник (до 6 букв)!");
+  mc=c;mn=n;localStorage.setItem("rc_p",JSON.stringify({c:mc,n:mn}));go()
+}
+function out(){if(confirm("Выйти? Запомните код: "+mc)){localStorage.removeItem("rc_p");location.reload()}}
+function go(){
+  document.getElementById("s-reg").classList.add("hid");
+  document.getElementById("s-chat").classList.remove("hid");
+  document.getElementById("unick").innerText=mn;
+  document.getElementById("ucode").innerText=mc;
+  hs.forEach(addDOM);
+  pr=new Peer("bilin-rc-"+mc);
+  pr.on("open",()=>sys("В сети! Ваш код: "+mc));
+  pr.on("connection",c=>{cn=c;bind()});
+  pr.on("error",e=>sys("Ошибка: "+e.type));
+}
+function connFr(){
+  let fc=document.getElementById("fcode").value.trim();
+  if(fc.length!==8||fc===mc)return alert("Неверный код друга!");
+  sys("Соединение с "+fc+"...");
+  cn=pr.connect("bilin-rc-"+fc);bind();
+}
+function bind(){
+  cn.on("open",()=>{
+    let s=document.getElementById("cst");s.innerText="● В сети";s.style.color="#060";
+    sys("Собеседник подключен!");
+  });
+  cn.on("data",d=>save(d.n,d.t,d.i,0));
+  cn.on("close",()=>{
+    let s=document.getElementById("cst");s.innerText="● Отключен";s.style.color="#800";
+    sys("Собеседник вышел.");
+  });
+}
+function snd(){
+  let i=document.getElementById("minp"),t=i.value.trim();
+  if(!t)return;if(!cn||!cn.open)return alert("Сначала подключите друга!");
+  cn.send({n:mn,t:t,i:null});save(mn,t,null,1);i.value="";
+}
+function pht(inp){
+  let f=inp.files[0];if(!f)return;
+  if(!cn||!cn.open){inp.value="";return alert("Сначала подключите друга!");}
+  let r=new FileReader();
+  r.onload=e=>{
+    let img=new Image();
+    img.onload=()=>{
+      let cv=document.createElement("canvas"),w=img.width,h=img.height,m=256;
+      if(w>h&&w>m){h=Math.round(h*m/w);w=m}else if(h>=w&&h>m){w=Math.round(w*m/h);h=m}
+      cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
+      let url=cv.toDataURL("image/jpeg",0.75);
+      cn.send({n:mn,t:"",i:url});save(mn,"",url,1);
+    };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(f);inp.value="";
+}
+function save(n,t,i,me){
+  let d=new Date(),tm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  let o={n,t,i,tm,me};hs.push(o);if(hs.length>80)hs.shift();
+  localStorage.setItem("rc_h",JSON.stringify(hs));addDOM(o);
+}
+function addDOM(m){
+  let l=document.getElementById("log"),dv=document.createElement("div");dv.className="msg";
+  let h=`<span style="color:#666;font-size:11px">[${m.tm}]</span> <span class="${m.me?'me':'fr'}">${m.n.replace(/</g,"&lt;")}:</span> `;
+  if(m.t)h+=m.t.replace(/</g,"&lt;");
+  if(m.i)h+=`<img src="${m.i}" class="img">`;
+  dv.innerHTML=h;l.appendChild(dv);l.scrollTop=l.scrollHeight;
+}
+function sys(t){
+  let l=document.getElementById("log"),dv=document.createElement("div");
+  dv.className="msg sys";dv.innerText="* "+t;l.appendChild(dv);l.scrollTop=l.scrollHeight;
+}
+function cp(){navigator.clipboard.writeText(mc);alert("Скопировано: "+mc)}
+</script>
+</body>
+</html>
